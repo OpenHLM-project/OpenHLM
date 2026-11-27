@@ -59,6 +59,10 @@ class Args:
     # Number of sampling steps for action generation.
     num_steps: int = 10
 
+    # Device for PyTorch checkpoints (e.g., "cuda", "cuda:0", "xpu", "cpu"). If not provided,
+    # uses CUDA if available, then Intel XPU, otherwise CPU.
+    pytorch_device: str | None = None
+
     # debug mode
     debug: bool = False
 
@@ -92,11 +96,14 @@ DEFAULT_CHECKPOINT: dict[EnvMode, Checkpoint] = {
 }
 
 
-def create_default_policy(env: EnvMode, *, default_prompt: str | None = None, num_steps: int = 10) -> _policy.Policy:
+def create_default_policy(
+    env: EnvMode, *, default_prompt: str | None = None, num_steps: int = 10, pytorch_device: str | None = None
+) -> _policy.Policy:
     """Create a default policy for the given environment."""
     if checkpoint := DEFAULT_CHECKPOINT.get(env):
         return _policy_config.create_trained_policy(
-             _config.get_config(checkpoint.config), checkpoint.dir, default_prompt=default_prompt, sample_kwargs={"num_steps": num_steps}
+             _config.get_config(checkpoint.config), checkpoint.dir, default_prompt=default_prompt, sample_kwargs={"num_steps": num_steps},
+             pytorch_device=pytorch_device,
         )
     raise ValueError(f"Unsupported environment mode: {env}")
 
@@ -106,10 +113,13 @@ def create_policy(args: Args) -> _policy.Policy:
     match args.policy:
         case Checkpoint():
             return _policy_config.create_trained_policy(
-                _config.get_config(args.policy.config), args.policy.dir, default_prompt=args.default_prompt, sample_kwargs={"num_steps": args.num_steps}
+                _config.get_config(args.policy.config), args.policy.dir, default_prompt=args.default_prompt, sample_kwargs={"num_steps": args.num_steps},
+                pytorch_device=args.pytorch_device,
             )
         case Default():
-            return create_default_policy(args.env, default_prompt=args.default_prompt, num_steps=args.num_steps)
+            return create_default_policy(
+                args.env, default_prompt=args.default_prompt, num_steps=args.num_steps, pytorch_device=args.pytorch_device
+            )
 
 
 def main(args: Args) -> None:

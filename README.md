@@ -397,6 +397,28 @@ policy:checkpoint \
 --policy.dir= path/to/trained/checkpoint 
 ```
 
+### Run on Intel GPU (XPU)
+
+The PyTorch policy server also runs on Intel GPUs with PyTorch XPU (tested on an Intel Arc Pro B60 with Python 3.13). Training stays CUDA-only.
+
+```bash
+cd src/openpi4OpenHLM
+python3 -m venv .venv-xpu && source .venv-xpu/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/xpu
+pip install -r requirements-xpu.txt
+GIT_LFS_SKIP_SMUDGE=1 pip install --no-deps -e . -e packages/openpi-client "lerobot @ git+https://github.com/huggingface/lerobot@0cf864870cf29f4738d3ade893e6fd13fbd7cdb5"
+cp -r ./src/openpi/models_pytorch/transformers_replace/* "$(python -c 'import os, transformers; print(os.path.dirname(transformers.__file__))')/"
+python scripts/serve_policy.py \
+--env SONICG1 \
+--num-steps 10 \
+--pytorch-device xpu \
+policy:checkpoint \
+--policy.config=openhlm_example \
+--policy.dir=path/to/trained/checkpoint
+```
+
+Without `--pytorch-device`, the server picks CUDA if available, then XPU, then the CPU. `requirements-xpu.txt` lists the pins that differ from `pyproject.toml` and why (no CUDA torch or CUDA JAX, `numpy` and `ml-dtypes` versions with Python 3.13 wheels).
+
 <a id="robot-inference"></a>
 
 ### Robot Inference
