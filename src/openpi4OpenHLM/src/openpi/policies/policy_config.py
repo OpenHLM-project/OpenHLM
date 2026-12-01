@@ -20,6 +20,19 @@ except ImportError:
     TORCH_AVAILABLE = False
 
 
+def get_default_pytorch_device() -> str:
+    """Return the default device for PyTorch models: CUDA if available, then Intel XPU, then CPU."""
+    try:
+        import torch
+    except ImportError:
+        return "cpu"
+    if torch.cuda.is_available():
+        return "cuda"
+    if hasattr(torch, "xpu") and torch.xpu.is_available():
+        return "xpu"
+    return "cpu"
+
+
 def create_trained_policy(
     train_config: _config.TrainConfig,
     checkpoint_dir: pathlib.Path | str,
@@ -42,8 +55,8 @@ def create_trained_policy(
             data if it doesn't already exist.
         norm_stats: The norm stats to use for the policy. If not provided, the norm stats will be loaded
             from the checkpoint directory.
-        pytorch_device: Device to use for PyTorch models (e.g., "cpu", "cuda", "cuda:0").
-                      If None and is_pytorch=True, will use "cuda" if available, otherwise "cpu".
+        pytorch_device: Device to use for PyTorch models (e.g., "cpu", "cuda", "cuda:0", "xpu").
+                      If None and is_pytorch=True, will use "cuda" if available, then "xpu", otherwise "cpu".
 
     Note:
         The function automatically detects whether the model is PyTorch-based by checking for the
@@ -72,12 +85,7 @@ def create_trained_policy(
 
     # Determine the device to use for PyTorch models
     if is_pytorch and pytorch_device is None:
-        try:
-            import torch
-
-            pytorch_device = "cuda" if torch.cuda.is_available() else "cpu"
-        except ImportError:
-            pytorch_device = "cpu"
+        pytorch_device = get_default_pytorch_device()
 
     return _policy.Policy(
         model,
@@ -131,7 +139,7 @@ def create_merged_policy(
         default_prompt: The default prompt to use for the policy.
         norm_stats: The norm stats to use for the policy. If not provided, will be loaded from
                    the finetuned checkpoint directory.
-        pytorch_device: Device to use for PyTorch models (e.g., "cpu", "cuda", "cuda:0").
+        pytorch_device: Device to use for PyTorch models (e.g., "cpu", "cuda", "cuda:0", "xpu").
     
     Returns:
         A policy with merged model weights.
@@ -207,7 +215,7 @@ def create_merged_policy(
     
     # Determine the device to use for PyTorch models
     if pytorch_device is None:
-        pytorch_device = "cuda" if torch.cuda.is_available() else "cpu"
+        pytorch_device = get_default_pytorch_device()
     
     return _policy.Policy(
         model,
